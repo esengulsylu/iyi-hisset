@@ -78,8 +78,8 @@ export default {
           });
         }
         last = { status: r.status, text: (await r.text()).slice(0, 500), model };
-        // Model bulunamadıysa bir sonrakini dene; kota vb. hatalarda dur
-        if (r.status !== 404 && r.status !== 400) break;
+        // Model yoksa, yoğunsa ya da kota dolduysa sıradaki modeli dene; anahtar hatasında dur
+        if (r.status === 401 || r.status === 403) break;
       }
       const status = last?.status === 429 ? 429 : 502;
       return json({ hata: status === 429 ? "kota" : "model", ayrinti: last }, status);
