@@ -67,11 +67,23 @@ export default {
 
       let last = null;
       for (const model of models) {
-        const r = await fetch(`${base}/models/${model}:streamGenerateContent?alt=sse`, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-          body: payload,
-        });
+        // Model yanıt vermeye 20 sn içinde başlamazsa sıradakine geç
+        const ac = new AbortController();
+        const zaman = setTimeout(() => ac.abort(), 20000);
+        let r;
+        try {
+          r = await fetch(`${base}/models/${model}:streamGenerateContent?alt=sse`, {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+            body: payload,
+            signal: ac.signal,
+          });
+        } catch (e) {
+          clearTimeout(zaman);
+          last = { status: 504, text: "zaman aşımı", model };
+          continue;
+        }
+        clearTimeout(zaman);
         if (r.ok) {
           return new Response(r.body, {
             headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-model": model },
